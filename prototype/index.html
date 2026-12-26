@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Cash Run: Police Chase — Protótipo</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 0%, #26335f 0, #0b1020 52%, #05070f 100%);
+    color: #fff; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    padding: 14px;
+  }
+  .wrap { width: min(1040px, 100%); }
+  header { display:flex; align-items:end; justify-content:space-between; gap:16px; margin: 4px 2px 12px; }
+  h1 { margin:0; font-size: clamp(28px, 5vw, 52px); line-height:.95; letter-spacing:-.04em; }
+  h1 span { color:#ffd23f; }
+  .sub { color:#b9c6ff; margin-top:7px; font-weight:650; }
+  .badge { background:#172244; border:1px solid #ffffff2b; border-radius:999px; padding:9px 13px; font-weight:800; white-space:nowrap; }
+  .game-shell { position:relative; border:1px solid #ffffff2e; border-radius:24px; overflow:hidden; box-shadow:0 24px 70px #0009; background:#11182e; }
+  canvas { display:block; width:100%; height:auto; aspect-ratio: 3 / 2; touch-action:none; }
+  .hud {
+    position:absolute; inset:12px 12px auto 12px; display:grid; grid-template-columns:1fr auto 1fr; gap:10px;
+    pointer-events:none; text-shadow:0 2px 10px #000;
+  }
+  .pill { background:#070b18c9; border:1px solid #ffffff2b; border-radius:16px; padding:10px 13px; backdrop-filter:blur(8px); }
+  .pill.right { text-align:right; }
+  .label { color:#9fb2ff; font-size:11px; font-weight:900; letter-spacing:.12em; text-transform:uppercase; }
+  .value { font-size:clamp(18px,3vw,28px); font-weight:950; line-height:1.05; }
+  .timer { text-align:center; min-width:118px; }
+  .objective {
+    position:absolute; left:50%; transform:translateX(-50%); top:92px; max-width:92%;
+    background:#070b18b8; border:1px solid #ffffff24; border-radius:999px; padding:8px 14px;
+    font-weight:800; text-align:center; pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .bars { position:absolute; left:14px; bottom:14px; width:min(330px,52vw); display:grid; gap:7px; pointer-events:none; }
+  .bar { height:13px; background:#050812b8; border:1px solid #ffffff2b; border-radius:999px; overflow:hidden; }
+  .bar > div { height:100%; width:100%; border-radius:999px; transition:width .12s linear; }
+  #staminaFill { background:linear-gradient(90deg,#26c6ff,#7df9ff); }
+  #progressFill { background:linear-gradient(90deg,#35f59a,#c6ff6b); width:0; }
+  .bar-label { font-size:11px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:#dbe5ff; text-shadow:0 2px 8px #000; }
+  .overlay {
+    position:absolute; inset:0; display:grid; place-items:center; padding:24px;
+    background:linear-gradient(180deg,#05081266,#050812c9); text-align:center;
+  }
+  .card { max-width:650px; background:#0b1228e8; border:1px solid #ffffff30; border-radius:26px; padding:28px; box-shadow:0 24px 70px #000a; }
+  .card h2 { margin:0 0 10px; font-size:clamp(30px,6vw,54px); line-height:.95; letter-spacing:-.04em; }
+  .card p { color:#cbd6ff; font-size:17px; line-height:1.5; }
+  button {
+    border:0; border-radius:999px; padding:15px 24px; font-size:17px; font-weight:950; cursor:pointer;
+    background:linear-gradient(135deg,#ffd23f,#ff9f1c); color:#211600; box-shadow:0 12px 28px #ff9f1c44;
+  }
+  button:active { transform:translateY(1px) scale(.99); }
+  .controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin:18px 0 22px; }
+  .key { background:#ffffff14; border:1px solid #ffffff26; border-radius:999px; padding:7px 11px; font-weight:800; color:#e8eeff; }
+  #sprintBtn {
+    position:absolute; right:18px; bottom:18px; width:96px; height:96px; border-radius:50%; padding:0;
+    display:none; font-size:15px; line-height:1.1; touch-action:none; user-select:none;
+  }
+  .joystick { position:absolute; width:118px; height:118px; border-radius:50%; border:2px solid #ffffff44; background:#ffffff12; display:none; pointer-events:none; }
+  .joystick::after { content:""; position:absolute; width:48px; height:48px; border-radius:50%; background:#ffffff55; left:50%; top:50%; transform:translate(-50%,-50%); }
+  footer { color:#93a4d8; text-align:center; padding:12px 6px 2px; font-weight:650; }
+  @media (pointer:coarse) { #sprintBtn { display:block; } .objective { top:86px; font-size:13px; } }
+  @media (max-width:650px) {
+    body { padding:8px; } header { align-items:start; } .badge { display:none; }
+    .hud { inset:8px 8px auto 8px; gap:6px; } .pill { padding:8px 9px; border-radius:13px; }
+    .timer { min-width:82px; } .objective { top:78px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <div>
+      <h1>CASH <span>RUN</span></h1>
+      <div class="sub">Police Chase · protótipo jogável do conceito para Roblox</div>
+    </div>
+    <div class="badge">MVP v0.1</div>
+  </header>
+
+  <section class="game-shell" id="shell">
+    <canvas id="game" width="960" height="640" aria-label="Jogo Cash Run"></canvas>
+
+    <div class="hud">
+      <div class="pill"><div class="label">Loot na mochila</div><div class="value" id="lootValue">$0</div></div>
+      <div class="pill timer"><div class="label">Tempo</div><div class="value" id="timerValue">3:00</div></div>
+      <div class="pill right"><div class="label">Cash escapado</div><div class="value" id="cashValue">$0</div></div>
+    </div>
+    <div class="objective" id="objective">Pegue loot e fuja para a zona verde</div>
+
+    <div class="bars">
+      <div class="bar-label">Stamina</div>
+      <div class="bar"><div id="staminaFill"></div></div>
+      <div class="bar-label" id="progressLabel">Fuga / prisão</div>
+      <div class="bar"><div id="progressFill"></div></div>
+    </div>
+
+    <button id="sprintBtn" type="button">⚡<br>SPRINT</button>
+    <div class="joystick" id="joystick"></div>
+
+    <div class="overlay" id="overlay">
+      <div class="card">
+        <h2>Roube. Corra.<br>Não seja preso.</h2>
+        <p>Encha a mochila nos prédios, mas lembre: quanto mais loot, mais lento e procurado você fica. Fique 3 segundos na zona verde para escapar com o dinheiro.</p>
+        <div class="controls">
+          <span class="key">WASD / Setas — mover</span>
+          <span class="key">Shift — sprint</span>
+          <span class="key">Celular — arraste para mover</span>
+        </div>
+        <button id="startBtn" type="button">▶ Começar a fuga</button>
+      </div>
+    </div>
+  </section>
+  <footer>Protótipo para validar o loop. A versão Roblox está na pasta <strong>src/</strong> do projeto.</footer>
+</main>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const $ = id => document.getElementById(id);
+  const keys = new Set();
+  let running = false, last = performance.now(), audio = null;
+  let timeLeft = 180, cash = 0, escapes = 0, arrests = 0, message = '', messageUntil = 0;
+  let extractionIndex = 0, extractionTimer = 45;
+
+  const player = { x: 92, y: 548, r: 16, speed: 205, loot: 0, stamina: 100, jailed: 0, arrest: 0, escape: 0, angle: -Math.PI/2 };
+  const extractions = [
+    { name:'North Tunnel', x:480, y:54, r:48 },
+    { name:'East Dock', x:906, y:320, r:48 },
+    { name:'South Garage', x:480, y:586, r:48 },
+  ];
+
+  const buildings = [
+    { name:'BANK', x:70, y:70, w:300, h:190, color:'#39466f', accent:'#ffd23f', door:'south' },
+    { name:'JEWELRY', x:590, y:70, w:300, h:190, color:'#24506d', accent:'#35e6ff', door:'south' },
+    { name:'ELECTRONICS', x:70, y:380, w:300, h:190, color:'#4b356f', accent:'#c58cff', door:'north' },
+    { name:'WAREHOUSE', x:590, y:380, w:300, h:190, color:'#6d4630', accent:'#ff9f43', door:'north' },
+  ];
+
+  const walls = [];
+  function addWall(x,y,w,h){ walls.push({x,y,w,h}); }
+  for (const b of buildings) {
+    const t = 12, door = 74;
+    addWall(b.x, b.y, t, b.h);
+    addWall(b.x+b.w-t, b.y, t, b.h);
+    if (b.door === 'south') {
+      addWall(b.x, b.y, b.w, t);
+      addWall(b.x, b.y+b.h-t, (b.w-door)/2, t);
+      addWall(b.x+(b.w+door)/2, b.y+b.h-t, (b.w-door)/2, t);
+    } else {
+      addWall(b.x, b.y+b.h-t, b.w, t);
+      addWall(b.x, b.y, (b.w-door)/2, t);
+      addWall(b.x+(b.w+door)/2, b.y, (b.w-door)/2, t);
+    }
+    // counters / cover
+    addWall(b.x+52, b.y+82, 72, 18);
+    addWall(b.x+b.w-124, b.y+82, 72, 18);
+  }
+  // center cover
+  addWall(405,275,58,18); addWall(497,275,58,18); addWall(405,347,58,18); addWall(497,347,58,18);
+
+  const crateDefs = [
+    [125,118,260,'#ffd23f'],[220,104,320,'#ffd23f'],[315,118,260,'#ffd23f'],[220,205,180,'#54ff8a'],
+    [645,118,240,'#35e6ff'],[740,104,300,'#35e6ff'],[835,118,240,'#35e6ff'],[740,205,170,'#54ff8a'],
+    [125,428,190,'#c58cff'],[220,414,230,'#c58cff'],[315,428,190,'#c58cff'],[220,515,150,'#54ff8a'],
+    [645,428,210,'#ff9f43'],[740,414,280,'#ff9f43'],[835,428,210,'#ff9f43'],[740,515,160,'#54ff8a'],
+    [480,205,90,'#ff5c5c'],[480,435,90,'#ff5c5c'],[330,320,90,'#ff5c5c'],[630,320,90,'#ff5c5c'],
+  ];
+  let crates = [];
+  function resetCrates(){ crates = crateDefs.map(([x,y,value,color]) => ({x,y,value,color,available:true,respawn:0,progress:0})); }
+  resetCrates();
+
+  let cops = [];
+  function resetCops(){
+    cops = [
+      {x:850,y:92,r:16,speed:178,angle:Math.PI,patrol:0,stuck:0,lastX:850,lastY:92},
+      {x:480,y:320,r:16,speed:172,angle:0,patrol:1,stuck:0,lastX:480,lastY:320},
+      {x:110,y:320,r:16,speed:176,angle:0,patrol:2,stuck:0,lastX:110,lastY:320},
+    ];
+  }
+  resetCops();
+
+  const patrol = [[480,70],[880,320],[480,570],[80,320],[480,320]];
+
+  function beep(freq=660, dur=.08, type='sine', gain=.035){
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = gain;
+      o.connect(g); g.connect(audio.destination); o.start();
+      g.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + dur);
+      o.stop(audio.currentTime + dur);
+    } catch {}
+  }
+
+  function showMessage(text, seconds=2.6){ message = text; messageUntil = performance.now() + seconds*1000; }
+  function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+  function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+  function wanted(){ return player.loot>=900?5:player.loot>=650?4:player.loot>=450?3:player.loot>=250?2:player.loot>0?1:0; }
+
+  function collides(x,y,r){
+    if (x<r+8 || x>W-r-8 || y<r+8 || y>H-r-8) return true;
+    return walls.some(w => x+r>w.x && x-r<w.x+w.w && y+r>w.y && y-r<w.y+w.h);
+  }
+  function move(entity, dx, dy){
+    if (!collides(entity.x+dx, entity.y, entity.r)) entity.x += dx;
+    if (!collides(entity.x, entity.y+dy, entity.r)) entity.y += dy;
+  }
+
+  let joy = {active:false,id:null,startX:0,startY:0,dx:0,dy:0};
+  let touchSprint = false;
+
+  function inputVector(){
+    let x=0,y=0;
+    if (keys.has('a')||keys.has('arrowleft')) x--;
+    if (keys.has('d')||keys.has('arrowright')) x++;
+    if (keys.has('w')||keys.has('arrowup')) y--;
+    if (keys.has('s')||keys.has('arrowdown')) y++;
+    if (joy.active) { x += joy.dx; y += joy.dy; }
+    const len = Math.hypot(x,y);
+    return len>1 ? {x:x/len,y:y/len} : {x,y};
+  }
+
+  function resetGame(){
+    timeLeft=180; cash=0; escapes=0; arrests=0; extractionIndex=0; extractionTimer=45;
+    Object.assign(player,{x:92,y:548,loot:0,stamina:100,jailed:0,arrest:0,escape:0,angle:-Math.PI/2});
+    resetCrates(); resetCops(); showMessage('🚨 Pegue loot e fuja para North Tunnel!',3);
+  }
+
+  function endGame(){
+    running=false;
+    $('overlay').style.display='grid';
+    $('overlay').querySelector('h2').innerHTML = cash >= 1500 ? 'Você virou lenda. 🏆' : cash > 0 ? 'Fuga concluída! 🏁' : 'A polícia venceu. 🚔';
+    $('overlay').querySelector('p').textContent = `Cash escapado: $${cash} · Fugas: ${escapes} · Prisões: ${arrests}. ${cash>=1500?'Agora imagine isso com 16 jogadores no Roblox.':'Tente pegar menos loot por viagem e fugir mais cedo.'}`;
+    $('startBtn').textContent='↻ Jogar de novo';
+  }
+
+  function update(dt){
+    if (!running) return;
+    timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft=0; endGame(); return; }
+
+    extractionTimer -= dt;
+    if (extractionTimer <= 0) {
+      extractionIndex = (extractionIndex+1)%extractions.length;
+      extractionTimer = 45;
+      showMessage(`🏁 Ponto de fuga mudou: ${extractions[extractionIndex].name}`);
+      beep(880,.12,'triangle',.045);
+    }
+
+    const input = inputVector();
+    const moving = Math.hypot(input.x,input.y) > .08;
+    const wantsSprint = keys.has('shift') || touchSprint;
+    const sprinting = wantsSprint && moving && player.stamina>1 && player.jailed<=0;
+    player.stamina = clamp(player.stamina + (sprinting ? -34*dt : 24*dt), 0, 100);
+
+    if (player.jailed > 0) {
+      player.jailed -= dt;
+      if (player.jailed <= 0) {
+        player.x=92; player.y=548; showMessage('🔓 Você saiu da prisão. De volta ao trabalho!');
+      }
+    } else if (moving) {
+      player.angle = Math.atan2(input.y,input.x);
+      let speed = sprinting ? 292 : player.speed;
+      speed -= (player.loot/100)*7;
+      speed = Math.max(132, speed);
+      move(player, input.x*speed*dt, input.y*speed*dt);
+    }
+
+    // Loot collection
+    for (const crate of crates) {
+      if (!crate.available) {
+        crate.respawn -= dt;
+        if (crate.respawn<=0) crate.available=true;
+        continue;
+      }
+      if (player.jailed<=0 && dist(player,crate)<42 && player.loot<1200) {
+        crate.progress += dt;
+        const needed = crate.value>=250 ? 1.15 : .7;
+        if (crate.progress>=needed) {
+          const amount = Math.min(crate.value, 1200-player.loot);
+          player.loot += amount;
+          crate.available=false; crate.progress=0; crate.respawn=24;
+          showMessage(`💰 +$${amount} · Mochila $${player.loot}${player.loot>=900?' · FUJA AGORA!':''}`);
+          beep(740,.09,'triangle',.04); setTimeout(()=>beep(990,.08,'triangle',.03),55);
+        }
+      } else {
+        crate.progress = Math.max(0, crate.progress-dt*1.6);
+      }
+    }
+
+    // Police AI
+    let policeClose = false;
+    for (const cop of cops) {
+      let target;
+      if (player.loot>0 && player.jailed<=0) target = player;
+      else {
+        target = {x:patrol[cop.patrol][0], y:patrol[cop.patrol][1]};
+        if (dist(cop,target)<34) cop.patrol=(cop.patrol+1)%patrol.length;
+      }
+      const dx=target.x-cop.x, dy=target.y-cop.y, len=Math.hypot(dx,dy)||1;
+      cop.angle=Math.atan2(dy,dx);
+      const speed = player.loot>0 ? cop.speed + wanted()*4 : cop.speed-18;
+      move(cop, dx/len*speed*dt, dy/len*speed*dt);
+
+      cop.stuck += dt;
+      if (cop.stuck>2.5) {
+        if (Math.hypot(cop.x-cop.lastX,cop.y-cop.lastY)<12) {
+          // Nudge bots out of corners instead of letting them hug a wall forever.
+          cop.x = clamp(cop.x + (Math.random()*90-45), 35, W-35);
+          cop.y = clamp(cop.y + (Math.random()*90-45), 35, H-35);
+        }
+        cop.lastX=cop.x; cop.lastY=cop.y; cop.stuck=0;
+      }
+      if (player.loot>0 && player.jailed<=0 && dist(cop,player)<42) policeClose=true;
+    }
+
+    if (policeClose) {
+      player.arrest += dt/1.45;
+      if (player.arrest>=1) {
+        arrests++;
+        showMessage(`🚔 Preso! Você perdeu $${player.loot}.`,3.2);
+        beep(220,.22,'sawtooth',.045);
+        player.loot=0; player.arrest=0; player.escape=0; player.jailed=5;
+        player.x=868; player.y=548;
+      }
+    } else {
+      player.arrest = Math.max(0, player.arrest-dt*.75);
+    }
+
+    const zone = extractions[extractionIndex];
+    if (player.loot>0 && player.jailed<=0 && dist(player,zone)<zone.r) {
+      player.escape += dt/3;
+      if (player.escape>=1) {
+        cash += player.loot; escapes++;
+        showMessage(`🏁 Você escapou com $${player.loot}! Cash total $${cash}`,3.2);
+        beep(880,.12,'triangle',.05); setTimeout(()=>beep(1174,.16,'triangle',.045),100);
+        player.loot=0; player.escape=0; player.arrest=0; player.x=92; player.y=548;
+      }
+    } else {
+      player.escape = Math.max(0, player.escape-dt*.8);
+    }
+
+    updateHUD();
+  }
+
+  function updateHUD(){
+    $('lootValue').textContent = `$${player.loot}${wanted()?' '+'★'.repeat(wanted()):''}`;
+    $('cashValue').textContent = `$${cash}`;
+    $('timerValue').textContent = `${Math.floor(timeLeft/60)}:${String(Math.floor(timeLeft%60)).padStart(2,'0')}`;
+    $('staminaFill').style.width = `${player.stamina}%`;
+    const progress = Math.max(player.arrest, player.escape);
+    $('progressFill').style.width = `${progress*100}%`;
+    $('progressFill').style.background = player.arrest>player.escape ? 'linear-gradient(90deg,#ff3b30,#ff9500)' : 'linear-gradient(90deg,#35f59a,#c6ff6b)';
+    $('progressLabel').textContent = player.jailed>0 ? `Preso · soltura em ${Math.ceil(player.jailed)}s`
+      : player.arrest>0 ? '🚔 Sendo preso — corra!'
+      : player.escape>0 ? '🏁 Escapando — fique na zona!'
+      : `Fuga ativa: ${extractions[extractionIndex].name}`;
+    $('objective').textContent = performance.now()<messageUntil ? message
+      : player.loot===0 ? '💰 Entre em um prédio e pegue loot'
+      : `🏁 Fuja para ${extractions[extractionIndex].name} com $${player.loot}`;
+  }
+
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+
+  function drawCity(){
+    ctx.fillStyle='#202a44'; ctx.fillRect(0,0,W,H);
+    // roads
+    ctx.fillStyle='#151a2a'; ctx.fillRect(438,0,84,H); ctx.fillRect(0,278,W,84);
+    ctx.strokeStyle='#ffd23f'; ctx.lineWidth=4; ctx.setLineDash([24,20]);
+    ctx.beginPath(); ctx.moveTo(480,0); ctx.lineTo(480,H); ctx.moveTo(0,320); ctx.lineTo(W,320); ctx.stroke(); ctx.setLineDash([]);
+
+    for (const b of buildings) {
+      ctx.fillStyle=b.color; roundRect(b.x,b.y,b.w,b.h,18); ctx.fill();
+      ctx.fillStyle='#ffffff10'; roundRect(b.x+14,b.y+14,b.w-28,b.h-28,14); ctx.fill();
+      ctx.fillStyle=b.accent; ctx.font='900 25px system-ui'; ctx.textAlign='center';
+      ctx.fillText(b.name, b.x+b.w/2, b.door==='south' ? b.y+38 : b.y+b.h-20);
+    }
+    ctx.fillStyle='#0d1326';
+    for (const w of walls) ctx.fillRect(w.x,w.y,w.w,w.h);
+
+    // bases
+    ctx.fillStyle='#ff4d4d33'; roundRect(28,492,128,112,18); ctx.fill();
+    ctx.fillStyle='#ff8a8a'; ctx.font='900 17px system-ui'; ctx.textAlign='center'; ctx.fillText('HIDEOUT',92,526);
+    ctx.fillStyle='#3d8bff33'; roundRect(804,492,128,112,18); ctx.fill();
+    ctx.fillStyle='#9cc8ff'; ctx.fillText('JAIL',868,526);
+
+    // extraction zones
+    extractions.forEach((zone,i)=>{
+      const active=i===extractionIndex;
+      ctx.beginPath(); ctx.arc(zone.x,zone.y,zone.r,0,Math.PI*2);
+      ctx.fillStyle=active?'#35f59a42':'#ffffff12'; ctx.fill();
+      ctx.lineWidth=active?5:2; ctx.strokeStyle=active?'#35f59a':'#ffffff38'; ctx.stroke();
+      ctx.fillStyle=active?'#baffd8':'#aebadd'; ctx.font='900 15px system-ui'; ctx.textAlign='center';
+      ctx.fillText(active?'🏁 ESCAPE':'○ '+zone.name,zone.x,zone.y+5);
+    });
+
+    // crates
+    for (const crate of crates) {
+      if (!crate.available) continue;
+      ctx.save(); ctx.translate(crate.x,crate.y);
+      ctx.shadowColor=crate.color; ctx.shadowBlur=16;
+      ctx.fillStyle='#10172c'; roundRect(-22,-18,44,36,9); ctx.fill();
+      ctx.shadowBlur=0; ctx.strokeStyle=crate.color; ctx.lineWidth=3; ctx.stroke();
+      ctx.fillStyle=crate.color; ctx.font='950 17px system-ui'; ctx.textAlign='center'; ctx.fillText('$',0,6);
+      if (crate.progress>0) {
+        ctx.fillStyle='#ffffff33'; roundRect(-24,24,48,6,3); ctx.fill();
+        ctx.fillStyle=crate.color; roundRect(-24,24,48*clamp(crate.progress/1.15,0,1),6,3); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawCharacter(entity, body, accent, label, isPlayer=false){
+    ctx.save(); ctx.translate(entity.x,entity.y);
+    ctx.fillStyle='#0008'; ctx.beginPath(); ctx.ellipse(0,17,19,7,0,0,Math.PI*2); ctx.fill();
+    ctx.rotate(entity.angle+Math.PI/2);
+    if (isPlayer && player.loot>0) {
+      const s=.75+player.loot/1200*.65;
+      ctx.fillStyle='#25b864'; roundRect(-13*s,8,26*s,24*s,8); ctx.fill();
+      ctx.fillStyle='#baffd8'; ctx.font='950 15px system-ui'; ctx.textAlign='center'; ctx.fillText('$',0,25*s);
+    }
+    ctx.fillStyle=body; roundRect(-15,-13,30,34,12); ctx.fill();
+    ctx.fillStyle=accent; roundRect(-15,-13,30,9,5); ctx.fill();
+    ctx.fillStyle='#f5cd96'; ctx.beginPath(); ctx.arc(0,-19,12,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=accent; ctx.beginPath(); ctx.arc(0,-23,12,Math.PI,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    ctx.font='900 13px system-ui'; ctx.textAlign='center';
+    ctx.lineWidth=4; ctx.strokeStyle='#050812'; ctx.strokeText(label,entity.x,entity.y-39);
+    ctx.fillStyle='#fff'; ctx.fillText(label,entity.x,entity.y-39);
+  }
+
+  function draw(){
+    drawCity();
+    for (const cop of cops) drawCharacter(cop,'#2456d6','#7db4ff','🚔 POLICE');
+    drawCharacter(player,'#d63a3a','#ffd23f',player.jailed>0?'🔒 JAILED':'🥷 YOU',true);
+
+    if (player.arrest>0 || player.escape>0) {
+      const p=Math.max(player.arrest,player.escape);
+      ctx.fillStyle='#050812bb'; roundRect(player.x-42,player.y-62,84,10,5); ctx.fill();
+      ctx.fillStyle=player.arrest>player.escape?'#ff453a':'#35f59a';
+      roundRect(player.x-42,player.y-62,84*p,10,5); ctx.fill();
+    }
+    if (player.jailed>0) {
+      ctx.strokeStyle='#c7d7ff'; ctx.lineWidth=5;
+      for(let x=822;x<=914;x+=15){ctx.beginPath();ctx.moveTo(x,500);ctx.lineTo(x,596);ctx.stroke();}
+    }
+  }
+
+  function frame(now){
+    const dt=Math.min(.033,(now-last)/1000); last=now;
+    update(dt); draw(); requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame); updateHUD();
+
+  $('startBtn').addEventListener('click',()=>{
+    resetGame(); running=true; $('overlay').style.display='none'; beep(660,.1,'triangle',.04);
+  });
+
+  window.addEventListener('keydown',e=>{
+    const key=e.key.toLowerCase(); keys.add(key);
+    if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault();
+  });
+  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+
+  const shell=$('shell'), joystick=$('joystick');
+  canvas.addEventListener('pointerdown',e=>{
+    if (!running || e.pointerType==='mouse') return;
+    const rect=shell.getBoundingClientRect();
+    joy={active:true,id:e.pointerId,startX:e.clientX,startY:e.clientY,dx:0,dy:0};
+    joystick.style.display='block';
+    joystick.style.left=(e.clientX-rect.left-59)+'px';
+    joystick.style.top=(e.clientY-rect.top-59)+'px';
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if (!joy.active || e.pointerId!==joy.id) return;
+    let dx=(e.clientX-joy.startX)/52, dy=(e.clientY-joy.startY)/52;
+    const len=Math.hypot(dx,dy); if(len>1){dx/=len;dy/=len;}
+    joy.dx=dx; joy.dy=dy;
+  });
+  function endJoy(e){
+    if (e.pointerId!==joy.id) return;
+    joy.active=false; joy.dx=0; joy.dy=0; joystick.style.display='none';
+  }
+  canvas.addEventListener('pointerup',endJoy);
+  canvas.addEventListener('pointercancel',endJoy);
+
+  const sprintBtn=$('sprintBtn');
+  sprintBtn.addEventListener('pointerdown',e=>{e.preventDefault();touchSprint=true;});
+  ['pointerup','pointercancel','pointerleave'].forEach(type=>sprintBtn.addEventListener(type,()=>touchSprint=false));
+})();
+</script>
+</body>
+</html>
